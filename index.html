@@ -336,6 +336,136 @@ label.sel::after{display:none!important}
           return;
         }
       }
+      var ordNavLink = event.target.closest && event.target.closest('nav[aria-label="服务管理分页"] a, nav[aria-label="AI交付助手入口"] a');
+      if (ordNavLink) {
+        var oTxt = (ordNavLink.textContent || '').trim();
+        if (oTxt === '服务中' || oTxt === '历史服务') {
+          if (location.hash === '#orders-delivery' && oTxt === '服务中') {
+            return;
+          }
+          event.preventDefault();
+          var ordSec = app.querySelector('section[aria-label="服务管理"]');
+          if (!ordSec) {
+            if (oTxt === '服务中') location.hash = '#orders';
+            return;
+          }
+          var isHistory = oTxt === '历史服务';
+          var topTabs = app.querySelectorAll('nav[aria-label="服务管理分页"] a');
+          for (var ot = 0; ot < topTabs.length; ot++) {
+            var otTxt = (topTabs[ot].textContent || '').trim();
+            if (otTxt === oTxt) topTabs[ot].classList.add('on');
+            else topTabs[ot].classList.remove('on');
+          }
+          var sideTabs = app.querySelectorAll('nav[aria-label="AI交付助手入口"] a');
+          for (var st = 0; st < sideTabs.length; st++) {
+            var stTxt = (sideTabs[st].textContent || '').trim();
+            if (stTxt === oTxt) {
+              sideTabs[st].className = 'flex items-center justify-center gap-1.5 rounded-lg py-2 text-[13px] font-medium whitespace-nowrap transition-all bg-white text-[#165dff] shadow-[0_1px_3px_rgba(16,24,40,0.1)]';
+            } else {
+              sideTabs[st].className = 'flex items-center justify-center gap-1.5 rounded-lg py-2 text-[13px] font-medium whitespace-nowrap transition-all text-[#4e5969] hover:bg-white/60 hover:text-[#1d2129]';
+            }
+          }
+          var mhSmall = ordSec.querySelector('.mh small');
+          if (mhSmall) {
+            if (!mhSmall.hasAttribute('data-orig-sub')) mhSmall.setAttribute('data-orig-sub', mhSmall.textContent);
+            mhSmall.textContent = isHistory ? '历史服务 12 个已结项项目 · 全部验收归档' : mhSmall.getAttribute('data-orig-sub');
+          }
+          var statCards = ordSec.querySelectorAll('.stats .st');
+          if (statCards.length >= 4) {
+            for (var sc = 0; sc < 4; sc++) {
+              if (!statCards[sc].hasAttribute('data-orig-html')) statCards[sc].setAttribute('data-orig-html', statCards[sc].innerHTML);
+            }
+            if (isHistory) {
+              statCards[0].querySelector('b').textContent = '12';
+              statCards[0].querySelector('small').textContent = '12 个已验收结项';
+              statCards[1].querySelector('b').textContent = '0';
+              statCards[2].querySelector('b').textContent = '426.50 万元';
+              statCards[3].querySelector('b').textContent = '426.50 万元';
+              statCards[3].querySelector('small').textContent = '回款率 100%（已全额结清）';
+            } else {
+              for (var sc2 = 0; sc2 < 4; sc2++) {
+                statCards[sc2].innerHTML = statCards[sc2].getAttribute('data-orig-html');
+              }
+            }
+          }
+          var oRows = ordSec.querySelectorAll('table tbody tr');
+          var visCount = 0;
+          for (var or = 0; or < oRows.length; or++) {
+            var showRow = !isHistory || or < 12;
+            oRows[or].style.display = showRow ? '' : 'none';
+            if (showRow) visCount++;
+          }
+          var mutSpan = ordSec.querySelector('details summary .mut');
+          if (mutSpan) mutSpan.textContent = '共 ' + visCount + ' 个订单';
+          return;
+        }
+      }
+      var ordFilterChip = event.target.closest && event.target.closest('section[aria-label="服务管理"] details nav.tabs2 a');
+      if (ordFilterChip) {
+        event.preventDefault();
+        event.stopPropagation();
+        var fNav = ordFilterChip.closest('nav.tabs2');
+        if (fNav) {
+          var chips = fNav.querySelectorAll('a');
+          for (var fc = 0; fc < chips.length; fc++) {
+            if (chips[fc] === ordFilterChip) chips[fc].classList.add('on');
+            else chips[fc].classList.remove('on');
+          }
+        }
+        var ordSection = app.querySelector('section[aria-label="服务管理"]');
+        if (ordSection) {
+          var filterGroups = ordSection.querySelectorAll('details nav.tabs2');
+          var activeFilters = [];
+          for (var fg = 0; fg < filterGroups.length; fg++) {
+            var lbl = filterGroups[fg].getAttribute('aria-label') || '';
+            var onChip = filterGroups[fg].querySelector('a.on');
+            var val = onChip ? (onChip.textContent || '').replace(/\s+\d+$/, '').trim() : '全部';
+            if (val && val !== '全部' && val !== '未匹配标签') {
+              activeFilters.push({ label: lbl, value: val });
+            }
+          }
+          var tBody = ordSection.querySelector('table tbody');
+          var oldEmpty = tBody && tBody.querySelector('.ord-empty-row');
+          if (oldEmpty) oldEmpty.remove();
+          var allRows = tBody ? tBody.querySelectorAll('tr') : [];
+          var matchedCount = 0;
+          var matchedAmt = 0;
+          for (var ri2 = 0; ri2 < allRows.length; ri2++) {
+            var rowTxt = allRows[ri2].textContent || '';
+            var pass = true;
+            for (var af = 0; af < activeFilters.length; af++) {
+              var fObj = activeFilters[af];
+              if (fObj.label === 'AI 关注点') {
+                pass = false;
+              } else if (rowTxt.indexOf(fObj.value) === -1) {
+                pass = false;
+              }
+            }
+            allRows[ri2].style.display = pass ? '' : 'none';
+            if (pass) {
+              matchedCount++;
+              var amtM = rowTxt.match(/(\d+(?:\.\d+)?)\s*万元/);
+              if (amtM) matchedAmt += parseFloat(amtM[1]);
+            }
+          }
+          if (matchedCount === 0 && tBody) {
+            var emp = document.createElement('tr');
+            emp.className = 'ord-empty-row';
+            emp.innerHTML = '<td colspan="8" style="text-align:center;padding:28px 12px;color:#86909c;font-size:13px">当前筛选条件下暂无匹配订单</td>';
+            tBody.appendChild(emp);
+          }
+          var sumMut = ordSection.querySelector('details summary .mut');
+          if (sumMut) sumMut.textContent = '共 ' + matchedCount + ' 个订单';
+          var sCards = ordSection.querySelectorAll('.stats .st');
+          if (sCards.length >= 3) {
+            var b0 = sCards[0].querySelector('b');
+            var b2 = sCards[2].querySelector('b');
+            if (b0) b0.textContent = String(matchedCount);
+            if (b2) b2.textContent = matchedAmt.toFixed(2) + ' 万元';
+          }
+        }
+        return;
+      }
       var treeNode = event.target.closest && event.target.closest('aside[aria-label="资料目录"] .tn');
       if (treeNode) {
         event.preventDefault();
@@ -377,6 +507,41 @@ label.sel::after{display:none!important}
       var button = event.target.closest && event.target.closest('button');
       if (button) {
         var bTxt = (button.textContent || '').trim();
+        if (bTxt.indexOf('复制整体检查指令') !== -1 || bTxt.indexOf('已复制指令') !== -1) {
+          event.preventDefault();
+          var cmdText = '请对当前服务中的 94 个客户项目做一次整体交付巡检：1. 核查近 7 天无跟进记录的项目；2. 列出回款率低于 50% 且临近验收的订单；3. 标注存在范围待确认或交付受阻风险的项目及责任人。';
+          var copyDone = function() {
+            show('已复制整体检查指令，可直接粘贴给 AI 使用');
+            var origHtml = button.getAttribute('data-orig-btn') || button.innerHTML;
+            if (!button.hasAttribute('data-orig-btn')) button.setAttribute('data-orig-btn', origHtml);
+            button.textContent = '已复制指令';
+            setTimeout(function(){ if (button) button.innerHTML = origHtml; }, 1800);
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(cmdText).then(copyDone, function(){
+              var ta = document.createElement('textarea');
+              ta.value = cmdText;
+              ta.style.position = 'fixed';
+              ta.style.opacity = '0';
+              document.body.appendChild(ta);
+              ta.select();
+              try { document.execCommand('copy'); } catch (e) {}
+              document.body.removeChild(ta);
+              copyDone();
+            });
+          } else {
+            var ta2 = document.createElement('textarea');
+            ta2.value = cmdText;
+            ta2.style.position = 'fixed';
+            ta2.style.opacity = '0';
+            document.body.appendChild(ta2);
+            ta2.select();
+            try { document.execCommand('copy'); } catch (e) {}
+            document.body.removeChild(ta2);
+            copyDone();
+          }
+          return;
+        }
         if (bTxt === '导出表格') {
           event.preventDefault();
           var rows = [];
@@ -504,6 +669,14 @@ label.sel::after{display:none!important}
         var trs = app.querySelectorAll('table tbody tr');
         for (var i = 0; i < trs.length; i++) {
           trs[i].style.display = (!q || trs[i].textContent.toLowerCase().indexOf(q) !== -1) ? '' : 'none';
+        }
+      }
+      if (event.target && event.target.matches && event.target.matches('aside[aria-label="AI交付助手"] input, aside[aria-label="AI销冠助手"] input')) {
+        var sq = (event.target.value || '').trim().toLowerCase();
+        var asideEl = event.target.closest('aside');
+        var lis = asideEl ? asideEl.querySelectorAll('ul li') : [];
+        for (var j = 0; j < lis.length; j++) {
+          lis[j].style.display = (!sq || lis[j].textContent.toLowerCase().indexOf(sq) !== -1) ? '' : 'none';
         }
       }
     });
