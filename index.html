@@ -681,6 +681,66 @@ label.sel::after{display:none!important}
         }
         return;
       }
+      // SVG 图表生成助手（用于驾驶舱切换视图）
+      function renderLineSvg(labels, values, maxY, ySteps, color, h) {
+        h = h || 170;
+        var padL = 38, padR = 14, padT = 14, padB = 22;
+        var w = 560 - padL - padR, ch = h - padT - padB;
+        var out = '<svg viewBox="0 0 560 ' + h + '" class="lc">';
+        for (var i = 0; i < ySteps.length; i++) {
+          var yv = ySteps[i];
+          var y = padT + ch - (yv / maxY) * ch;
+          out += '<g><line x1="' + padL + '" x2="' + (560 - padR) + '" y1="' + y + '" y2="' + y + '" stroke="#1a2740"></line><text x="32" y="' + (y + 3.5) + '" text-anchor="end">' + yv + '</text></g>';
+        }
+        var pts = [];
+        for (var j = 0; j < values.length; j++) {
+          var x = padL + (values.length > 1 ? (j / (values.length - 1)) * w : w / 2);
+          var py = padT + ch - (values[j] / maxY) * ch;
+          pts.push([x.toFixed(1), py.toFixed(1)]);
+          out += '<text x="' + x.toFixed(1) + '" y="' + (h - 6) + '" text-anchor="middle">' + labels[j] + '</text>';
+        }
+        var dLine = 'M' + pts.map(function(p){ return p[0] + ',' + p[1]; }).join('L');
+        var dArea = dLine + 'L' + pts[pts.length - 1][0] + ',' + (padT + ch) + 'L' + pts[0][0] + ',' + (padT + ch) + 'Z';
+        out += '<path d="' + dArea + '" fill="' + color + '" fill-opacity="0.14"></path>';
+        out += '<path d="' + dLine + '" fill="none" stroke="' + color + '" stroke-width="2"></path>';
+        for (var k = 0; k < pts.length; k++) {
+          out += '<circle cx="' + pts[k][0] + '" cy="' + pts[k][1] + '" r="3" fill="' + color + '"></circle>';
+        }
+        return out + '</svg>';
+      }
+      function renderBarSvg(labels, values, maxY, ySteps, color, h) {
+        h = h || 170;
+        var padL = 38, padR = 14, padT = 14, padB = 22;
+        var w = 560 - padL - padR, ch = h - padT - padB;
+        var out = '<svg viewBox="0 0 560 ' + h + '">';
+        for (var i = 0; i < ySteps.length; i++) {
+          var yv = ySteps[i];
+          var y = padT + ch - (yv / maxY) * ch;
+          out += '<g><line x1="' + padL + '" x2="' + (560 - padR) + '" y1="' + y + '" y2="' + y + '" stroke="#1a2740"></line><text x="32" y="' + (y + 3.5) + '" text-anchor="end">' + yv + '</text></g>';
+        }
+        var stepW = w / values.length;
+        var bw = Math.min(34, stepW * 0.52);
+        for (var j = 0; j < values.length; j++) {
+          var cx = padL + j * stepW + stepW / 2;
+          var bh = Math.max(2, (values[j] / maxY) * ch);
+          var by = padT + ch - bh;
+          out += '<rect x="' + (cx - bw / 2).toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="4" fill="' + color + '"></rect>';
+          out += '<text x="' + cx.toFixed(1) + '" y="' + (h - 6) + '" text-anchor="middle">' + labels[j] + '</text>';
+        }
+        return out + '</svg>';
+      }
+      function renderDonutHtml(totalStr, totalLabel, items) {
+        var r = 52, circ = 2 * Math.PI * r, offset = 0, circles = '', rows = '';
+        for (var i = 0; i < items.length; i++) {
+          var it = items[i];
+          var dash = (it.pct / 100) * circ;
+          circles += '<circle class="hov" cx="70" cy="70" r="' + r + '" fill="none" stroke="' + it.color + '" stroke-width="18" stroke-dasharray="' + dash.toFixed(2) + ' ' + circ.toFixed(2) + '" stroke-dashoffset="' + (-offset).toFixed(2) + '" transform="rotate(-90 70 70)"></circle>';
+          offset += dash;
+          rows += '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 0;font-size:12.5px"><span style="display:flex;align-items:center;gap:7px"><i style="width:8px;height:8px;border-radius:50%;background:' + it.color + ';display:inline-block"></i>' + it.name + '</span><span style="color:#cbd5e1"><b>' + it.val + '</b> <small style="color:#64748b">' + it.pct + '%</small></span></div>';
+        }
+        return '<div class="dn"><svg viewBox="0 0 140 140">' + circles + '<text x="70" y="67" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="700">' + totalStr + '</text><text x="70" y="84" text-anchor="middle" fill="#94a3b8" font-size="10">' + totalLabel + '</text></svg><div style="flex:1;min-width:140px">' + rows + '</div></div>';
+      }
+
       // G) 驾驶舱与系统设置：图表内成组小切换胶囊 / 快捷跳转 / 近7天切换
       var selfChartChip = event.target.closest && event.target.closest('a[href^="#cockpit"], a[href="#settings-ai-models"]');
       if (selfChartChip) {
@@ -696,11 +756,14 @@ label.sel::after{display:none!important}
         if (scHref === '#' + current()) {
           event.preventDefault();
           var pWrap = selfChartChip.parentElement;
+          var isDefaultFirst = false;
           if (pWrap) {
             var sibs = pWrap.querySelectorAll('a');
             for (var sb = 0; sb < sibs.length; sb++) {
-              if (sibs[sb] === selfChartChip) sibs[sb].classList.add('on');
-              else sibs[sb].classList.remove('on');
+              if (sibs[sb] === selfChartChip) {
+                sibs[sb].classList.add('on');
+                if (sb === 0) isDefaultFirst = true;
+              } else sibs[sb].classList.remove('on');
             }
           }
           var card = selfChartChip.closest('section, .card, .box, article');
@@ -728,6 +791,105 @@ label.sel::after{display:none!important}
                   uEl.style.width = uEl.getAttribute('data-orig-w');
                 }
               }
+              return;
+            }
+            var h3El = card.querySelector('h3');
+            var cardTitle = h3El ? (h3El.textContent || '') : '';
+            if (h3El && !card.hasAttribute('data-orig-body')) {
+              var bodyNodes = [];
+              var curN = h3El.nextSibling;
+              while (curN) { bodyNodes.push(curN.outerHTML || curN.textContent); curN = curN.nextSibling; }
+              card.setAttribute('data-orig-body', bodyNodes.join(''));
+            }
+            var setCardBody = function(htmlStr) {
+              if (!h3El) return;
+              while (h3El.nextSibling) card.removeChild(h3El.nextSibling);
+              h3El.insertAdjacentHTML('afterend', htmlStr);
+            };
+            if (isDefaultFirst && card.hasAttribute('data-orig-body')) {
+              setCardBody(card.getAttribute('data-orig-body'));
+              return;
+            }
+            if (cardTitle.indexOf('新客户与跟进走势') !== -1 && scTxt === '按月') {
+              var mLabels = ['07月', '08月', '09月', '10月', '11月', '12月'];
+              var leftSvg = renderLineSvg(mLabels, [18, 32, 48, 76, 168, 196], 240, [0, 60, 120, 180, 240], '#338ced', 170);
+              var rightSvg = renderLineSvg(mLabels, [42, 68, 95, 134, 246, 312], 360, [0, 90, 180, 270, 360], '#338ced', 170);
+              setCardBody('<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px"><div><div style="font-size:12px;color:#94a3b8;margin-bottom:4px">每月新建档客户</div>' + leftSvg + '</div><div><div style="font-size:12px;color:#94a3b8;margin-bottom:4px">每月跟进记录</div>' + rightSvg + '</div></div><div class="ft">近 6 个月按月统计，12 月截至 12-12</div>');
+              return;
+            }
+            if (cardTitle.indexOf('回款走势') !== -1) {
+              if (scTxt === '累计') {
+                var cLabels = ['01月', '02月', '03月', '04月', '05月', '06月', '07月', '08月', '09月', '10月', '11月', '12月'];
+                var cVals = [120, 260, 410, 590, 780, 1020, 1280, 1540, 1810, 2090, 2360, 2654];
+                setCardBody('<div class="lg"><span><i style="background:var(--s1)"></i>今年累计回款（万元）</span></div>' + renderLineSvg(cLabels, cVals, 3000, [0, 750, 1500, 2250, 3000], '#338ced', 200));
+                return;
+              }
+              if (scTxt === '按周') {
+                var wLabels = ['10-05', '10-12', '10-19', '10-26', '11-02', '11-09', '11-16', '11-23', '11-30', '12-07'];
+                var wVals = [68, 92, 115, 84, 146, 178, 210, 385, 642, 734];
+                setCardBody('<div class="lg"><span><i style="background:var(--s1)"></i>每周回款（万元）</span></div>' + renderBarSvg(wLabels, wVals, 800, [0, 200, 400, 600, 800], '#338ced', 200));
+                return;
+              }
+            }
+            if (cardTitle.indexOf('收入构成') !== -1 && scTxt === '合同额') {
+              setCardBody(renderDonutHtml('3594.1万', '合同总额', [
+                { name: '数字化转型', val: '1820.5 万', pct: 51, color: '#3b82f6' },
+                { name: '智慧园区', val: '986.2 万', pct: 27, color: '#22c55e' },
+                { name: 'AI改造服务', val: '642.4 万', pct: 18, color: '#f59e0b' },
+                { name: '诊断与培训', val: '145.0 万', pct: 4, color: '#a855f7' }
+              ]));
+              return;
+            }
+            if (cardTitle.indexOf('重点客户') !== -1 && scTxt === '待收最多') {
+              setCardBody('<div class="mob-scroll-x"><table style="width:100%;font-size:12.5px"><thead><tr><th>客户</th><th>阶段</th><th>负责人</th><th>合同额</th><th>已回款</th><th>待收</th><th>最近跟进</th></tr></thead><tbody>'
+                + '<tr><td><a href="#customers-partner">杭州星禾园区</a></td><td>已付款</td><td>陈默</td><td>5,000,000</td><td>3,500,000</td><td style="color:#f59e0b;font-weight:600">1,500,000</td><td>10 天前</td></tr>'
+                + '<tr><td><a href="#customer-01">星澜</a></td><td>已签约</td><td>陈默</td><td>850,000</td><td>425,000</td><td style="color:#f59e0b;font-weight:600">425,000</td><td>6 天前</td></tr>'
+                + '<tr><td><a href="#customer-09">恒锐</a></td><td>已签约</td><td>周宁</td><td>680,000</td><td>340,000</td><td style="color:#f59e0b;font-weight:600">340,000</td><td>2 天前</td></tr>'
+                + '<tr><td><a href="#customer-06">远望</a></td><td>已签约</td><td>周宁</td><td>50,000</td><td>25,000</td><td style="color:#f59e0b;font-weight:600">25,000</td><td>5 天前</td></tr>'
+                + '<tr><td><a href="#customer-04">北辰</a></td><td>已签约</td><td>陈默</td><td>39,800</td><td>19,800</td><td style="color:#f59e0b;font-weight:600">20,000</td><td>3 天前</td></tr>'
+                + '</tbody></table></div>');
+              return;
+            }
+            if (cardTitle.indexOf('月度回款与累计') !== -1 && scTxt === '按季') {
+              var qLabels = ['2026 Q1', '2026 Q2', '2026 Q3', '2026 Q4'];
+              var qBars = renderBarSvg(qLabels, [390, 630, 790, 844], 1000, [0, 250, 500, 750, 1000], '#338ced', 165);
+              var qLines = renderLineSvg(qLabels, [390, 1020, 1810, 2654], 3000, [0, 750, 1500, 2250, 3000], '#22c55e', 150);
+              setCardBody('<div class="lg"><span><i style="background:var(--s1)"></i>每季回款（万元）</span><span><i style="background:#22c55e"></i>季度累计</span></div>' + qBars + qLines);
+              return;
+            }
+            if (cardTitle.indexOf('回款构成') !== -1) {
+              if (scTxt === '负责人') {
+                setCardBody(renderDonutHtml('2654.2万', '累计回款', [
+                  { name: '陈默', val: '1020.50 万', pct: 38, color: '#3b82f6' },
+                  { name: '林晓', val: '912.40 万', pct: 34, color: '#22c55e' },
+                  { name: '周宁', val: '721.28 万', pct: 28, color: '#f59e0b' }
+                ]));
+                return;
+              }
+              if (scTxt === '客户') {
+                setCardBody(renderDonutHtml('2654.2万', '累计回款', [
+                  { name: '杭州星禾园区', val: '350.00 万', pct: 13, color: '#3b82f6' },
+                  { name: '嘉合家居', val: '73.00 万', pct: 3, color: '#22c55e' },
+                  { name: '星澜智能', val: '42.50 万', pct: 2, color: '#f59e0b' },
+                  { name: '其他合作客户', val: '2188.68 万', pct: 82, color: '#64748b' }
+                ]));
+                return;
+              }
+            }
+            if (cardTitle.indexOf('每日花费') !== -1 && scTxt === '按周') {
+              setCardBody(renderBarSvg(['10-20', '10-27', '11-03', '11-10', '11-17', '11-24', '12-01', '12-08'], [12, 18, 24, 31, 45, 58, 72, 64], 80, [0, 20, 40, 60, 80], '#338ced', 165) + '<div class="ft">近 8 周 AI 任务每周花费（单位：元）</div>');
+              return;
+            }
+            if (cardTitle.indexOf('钱花在哪') !== -1 && scTxt === '模型') {
+              setCardBody(renderDonutHtml('238.1元', '本期花费', [
+                { name: 'DeepSeek-V3', val: '128.40 元', pct: 54, color: '#3b82f6' },
+                { name: 'Gemini-2.5', val: '76.20 元', pct: 32, color: '#22c55e' },
+                { name: 'Qwen-Max', val: '33.50 元', pct: 14, color: '#f59e0b' }
+              ]) + '<div class="ft">按大模型调用费用拆分</div>');
+              return;
+            }
+            if (cardTitle.indexOf('待办结果') !== -1 && scTxt === '本期') {
+              setCardBody(renderBarSvg(['按时完成', '逾期完成', '推进中', '已作废'], [42, 11, 18, 3], 50, [0, 15, 30, 50], '#22c55e', 165) + '<div class="ft">本期全团队 74 项待办闭环结果分布</div>');
               return;
             }
             var nums = card.querySelectorAll('b, strong, .v');
