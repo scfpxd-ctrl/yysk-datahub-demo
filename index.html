@@ -466,6 +466,207 @@ label.sel::after{display:none!important}
         }
         return;
       }
+      // A) 工作台首页（#index）：我的 / 全公司 切换
+      var indexWhoLink = event.target.closest && event.target.closest('nav[aria-label="看谁的"] a');
+      if (indexWhoLink && (location.hash === '' || location.hash === '#index')) {
+        event.preventDefault();
+        var whoTxt = (indexWhoLink.textContent || '').trim();
+        var whoNav = indexWhoLink.closest('nav');
+        if (whoNav) {
+          var wLinks = whoNav.querySelectorAll('a');
+          for (var wl = 0; wl < wLinks.length; wl++) {
+            if (wLinks[wl] === indexWhoLink) wLinks[wl].classList.add('on');
+            else wLinks[wl].classList.remove('on');
+          }
+        }
+        var colsSec = app.querySelector('section.cols[aria-label="我的待办"]');
+        if (colsSec) {
+          var existingExtra = colsSec.querySelectorAll('[data-company-todo="true"]');
+          for (var ex = 0; ex < existingExtra.length; ex++) existingExtra[ex].remove();
+          if (whoTxt === '全公司') {
+            var extraCol = document.createElement('div');
+            extraCol.className = 'col';
+            extraCol.setAttribute('data-company-todo', 'true');
+            extraCol.innerHTML = '<header>全公司同事今日待办<b style="color:var(--brand)">4</b></header>'
+              + '<div class="td"><strong>魏黎明 · 嘉合家居：确认数字化转型周报与验收排期</strong><small>今天 17:30 · 嘉合家居（湖州）</small><div class="act"><span class="flex flex-wrap items-center gap-1.5"><button type="button" class="btn">办完了</button><button type="button" class="btn">改日期</button></span></div></div>'
+              + '<div class="td"><strong>张国彬 · 恒锐汽车：安排数字化转型一期驻场调研</strong><small>今天 14:30 · 恒锐汽车零部件</small><div class="act"><span class="flex flex-wrap items-center gap-1.5"><button type="button" class="btn">办完了</button><button type="button" class="btn">改日期</button></span></div></div>'
+              + '<div class="td"><strong>刘奕泽 · 山海文旅：导出 AI 霸屏投流 1.98 万月报</strong><small>今天 15:00 · 山海文旅集团</small><div class="act"><span class="flex flex-wrap items-center gap-1.5"><button type="button" class="btn">办完了</button><button type="button" class="btn">改日期</button></span></div></div>'
+              + '<div class="td"><strong>冬冬 · 沐光新能源：跟进 3.98 万 AI 培训合同回传</strong><small>今天 15:30 · 沐光新能源</small><div class="act"><span class="flex flex-wrap items-center gap-1.5"><button type="button" class="btn">办完了</button><button type="button" class="btn">改日期</button></span></div></div>';
+            colsSec.appendChild(extraCol);
+          }
+        }
+        return;
+      }
+      // B) 客户管理（#customers*）：排序链接（建档时间 / 最近跟进 / 合作金额）
+      var custSortLink = event.target.closest && event.target.closest('a.nxLdXq_sortItem');
+      if (custSortLink) {
+        event.preventDefault();
+        var sTxt = (custSortLink.textContent || '').trim();
+        var sWrap = custSortLink.parentElement;
+        if (sWrap) {
+          var sLinks = sWrap.querySelectorAll('a.nxLdXq_sortItem');
+          for (var sl = 0; sl < sLinks.length; sl++) {
+            if (sLinks[sl] === custSortLink) sLinks[sl].classList.add('nxLdXq_sortOn');
+            else sLinks[sl].classList.remove('nxLdXq_sortOn');
+          }
+        }
+        var cTbody = app.querySelector('table tbody');
+        if (cTbody) {
+          var cTrs = Array.prototype.slice.call(cTbody.querySelectorAll('tr'));
+          cTrs.sort(function(a, b) {
+            if (sTxt === '合作金额') {
+              var ma = (a.textContent.match(/(\d+(?:\.\d+)?)\s*万元/) || [0,0])[1];
+              var mb = (b.textContent.match(/(\d+(?:\.\d+)?)\s*万元/) || [0,0])[1];
+              return parseFloat(mb) - parseFloat(ma);
+            }
+            return sTxt === '最近跟进' ? -1 : 1;
+          });
+          for (var ct = 0; ct < cTrs.length; ct++) cTbody.appendChild(cTrs[ct]);
+        }
+        return;
+      }
+      // C) 交付视图（#orders-delivery）：筛选胶囊
+      var delivChip = event.target.closest && event.target.closest('section[aria-label="交付视图"] nav.tabs2 a, section[aria-label="交付视图"] a');
+      if (delivChip && delivChip.getAttribute('href') === '#orders-delivery') {
+        event.preventDefault();
+        var dTxt = (delivChip.textContent || '').trim();
+        if (dTxt === '清空条件') {
+          var allNavs = app.querySelectorAll('section[aria-label="交付视图"] nav.tabs2');
+          for (var dn = 0; dn < allNavs.length; dn++) {
+            var dChips = allNavs[dn].querySelectorAll('a');
+            for (var dc = 0; dc < dChips.length; dc++) {
+              if ((dChips[dc].textContent || '').trim() === '全部') dChips[dc].classList.add('on');
+              else dChips[dc].classList.remove('on');
+            }
+          }
+        } else if (delivChip.closest('nav.tabs2')) {
+          var dGroup = delivChip.closest('nav.tabs2').querySelectorAll('a');
+          for (var dg = 0; dg < dGroup.length; dg++) {
+            if (dGroup[dg] === delivChip) dGroup[dg].classList.add('on');
+            else dGroup[dg].classList.remove('on');
+          }
+        }
+        var dSec = app.querySelector('section[aria-label="交付视图"]');
+        if (dSec) {
+          var actF = [];
+          var dNavs = dSec.querySelectorAll('nav.tabs2');
+          for (var di2 = 0; di2 < dNavs.length; di2++) {
+            var onC = dNavs[di2].querySelector('a.on');
+            var fv = onC ? (onC.textContent || '').trim() : '全部';
+            if (fv && fv !== '全部') actF.push(fv);
+          }
+          var dCards = dSec.querySelectorAll('table tbody tr, .card, .item, article');
+          for (var dc2 = 0; dc2 < dCards.length; dc2++) {
+            var cTxt = dCards[dc2].textContent || '';
+            var ok = true;
+            for (var af2 = 0; af2 < actF.length; af2++) {
+              if (cTxt.indexOf(actF[af2]) === -1) ok = false;
+            }
+            dCards[dc2].style.display = ok ? '' : 'none';
+          }
+        }
+        return;
+      }
+      // D) 知识审核（#knowledge-review）：筛选胶囊
+      var krChip = event.target.closest && event.target.closest('section[aria-label="新知识审核"] nav a, nav[aria-label*="审核"] a');
+      if (krChip && location.hash === '#knowledge-review') {
+        event.preventDefault();
+        var kNav = krChip.closest('nav');
+        if (kNav) {
+          var kAs = kNav.querySelectorAll('a');
+          for (var ka = 0; ka < kAs.length; ka++) {
+            if (kAs[ka] === krChip) kAs[ka].classList.add('on');
+            else kAs[ka].classList.remove('on');
+          }
+        }
+        var kKw = (krChip.textContent || '').replace(/\s*\d+\s*$/, '').trim();
+        var kCards = app.querySelectorAll('article, .card, .box');
+        for (var kc = 0; kc < kCards.length; kc++) {
+          if (kCards[kc].querySelector('nav')) continue;
+          kCards[kc].style.display = (kKw === '全部' || kCards[kc].textContent.indexOf(kKw) !== -1) ? '' : 'none';
+        }
+        return;
+      }
+      // E) 中台AI（#assistant-ai）：自指向 Tab 与摘要跳转
+      var aiSelfLink = event.target.closest && event.target.closest('a[href="#assistant-ai"]');
+      if (aiSelfLink && location.hash === '#assistant-ai') {
+        var aTxt = (aiSelfLink.textContent || '').trim();
+        if (aTxt.indexOf('经营提醒') !== -1) { event.preventDefault(); location.hash = '#assistant-alerts'; return; }
+        if (aTxt.indexOf('建待办') !== -1) { event.preventDefault(); location.hash = '#workbench-calendar'; return; }
+        if (/^(今天办的事|自动任务|记住的事)/.test(aTxt)) {
+          event.preventDefault();
+          var aNav = aiSelfLink.closest('nav');
+          if (aNav) {
+            var aLinks = aNav.querySelectorAll('a');
+            for (var al = 0; al < aLinks.length; al++) {
+              if (aLinks[al] === aiSelfLink) aLinks[al].classList.add('on');
+              else aLinks[al].classList.remove('on');
+            }
+          }
+          show('已切换至「' + aTxt.replace(/\s*\d+$/, '') + '」');
+          return;
+        }
+      }
+      // F) 日历待办（#workbench-calendar）：‹ / › 月份切换
+      var calMonthBtn = event.target.closest && event.target.closest('nav[aria-label="看谁的"] .r a');
+      if (calMonthBtn) {
+        event.preventDefault();
+        var cmTxt = (calMonthBtn.textContent || '').trim();
+        var mTitle = calMonthBtn.parentElement && calMonthBtn.parentElement.querySelectorAll('a')[1];
+        if (mTitle && (cmTxt === '‹' || cmTxt === '›')) {
+          var mMatch = mTitle.textContent.match(/(\d+)\s*年\s*(\d+)\s*月/);
+          if (mMatch) {
+            var yr = parseInt(mMatch[1], 10);
+            var mo = parseInt(mMatch[2], 10) + (cmTxt === '›' ? 1 : -1);
+            if (mo > 12) { mo = 1; yr++; }
+            if (mo < 1) { mo = 12; yr--; }
+            mTitle.textContent = yr + ' 年 ' + mo + ' 月';
+          }
+        }
+        return;
+      }
+      // G) 驾驶舱与系统设置：图表内成组小切换胶囊 / 快捷跳转 / 近7天切换
+      var selfChartChip = event.target.closest && event.target.closest('a[href^="#cockpit"], a[href="#settings-ai-models"]');
+      if (selfChartChip) {
+        var scHref = selfChartChip.getAttribute('href');
+        var scTxt = (selfChartChip.textContent || '').trim();
+        if (scTxt.indexOf('看全部') !== -1) { event.preventDefault(); location.hash = '#orders'; return; }
+        if (scTxt.indexOf('看回款流水') !== -1) {
+          event.preventDefault();
+          var flowEl = document.getElementById('flow');
+          if (flowEl) flowEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+        if (scHref === '#' + current()) {
+          event.preventDefault();
+          var pWrap = selfChartChip.parentElement;
+          if (pWrap) {
+            var sibs = pWrap.querySelectorAll('a');
+            for (var sb = 0; sb < sibs.length; sb++) {
+              if (sibs[sb] === selfChartChip) sibs[sb].classList.add('on');
+              else sibs[sb].classList.remove('on');
+            }
+          }
+          var card = selfChartChip.closest('section, .card, .box, article');
+          if (card) {
+            var nums = card.querySelectorAll('b, strong, .v');
+            var factor = scTxt === '累计' || scTxt === '近 30 天' ? 1.85 : (scTxt === '近 7 天' || scTxt === '按周' ? 0.65 : 1.0);
+            for (var ni = 0; ni < nums.length; ni++) {
+              var nEl = nums[ni];
+              if (!nEl.hasAttribute('data-orig-cn')) nEl.setAttribute('data-orig-cn', nEl.textContent);
+              var rawN = nEl.getAttribute('data-orig-cn');
+              var nm = rawN.match(/^([\d,]+(?:\.\d+)?)(.*)$/);
+              if (nm && !/^\d{4}-\d{2}/.test(rawN)) {
+                var v0 = parseFloat(nm[1].replace(/,/g, ''));
+                var isI = nm[1].indexOf('.') === -1;
+                var v1 = v0 * factor;
+                nEl.textContent = (isI ? Math.max(1, Math.round(v1)).toLocaleString('en-US') : v1.toFixed(2)) + nm[2];
+              }
+            }
+          }
+          return;
+        }
+      }
       var treeNode = event.target.closest && event.target.closest('aside[aria-label="资料目录"] .tn');
       if (treeNode) {
         event.preventDefault();
@@ -645,13 +846,123 @@ label.sel::after{display:none!important}
           }
           return;
         }
-        if (/^(大图|列表)$/.test(bTxt)) {
+        if (/^(大图标|大图|列表)$/.test(bTxt)) {
           event.preventDefault();
           var vBtns = button.parentElement.querySelectorAll('button');
           for (var vi = 0; vi < vBtns.length; vi++) {
             vBtns[vi].style.background = vBtns[vi] === button ? '#fff' : 'transparent';
             vBtns[vi].style.fontWeight = vBtns[vi] === button ? '600' : '400';
           }
+          var gridWrap = app.querySelector('section[aria-label="资料库"] .grid');
+          if (gridWrap) {
+            gridWrap.style.gridTemplateColumns = (bTxt === '列表') ? '1fr' : '';
+          }
+          show('已切换为「' + bTxt + '」模式');
+          return;
+        }
+        // 工作台首页（#index）：办完了 / 改日期 / 星期按钮
+        if (bTxt === '办完了' || bTxt === '已办完') {
+          event.preventDefault();
+          var tdEl = button.closest('.td');
+          if (tdEl) {
+            tdEl.style.opacity = '0.55';
+            var stEl = tdEl.querySelector('strong');
+            if (stEl) stEl.style.textDecoration = 'line-through';
+          }
+          button.textContent = '已办完';
+          show('已标记为办完');
+          return;
+        }
+        if (bTxt === '改日期') {
+          event.preventDefault();
+          var tdEl2 = button.closest('.td');
+          if (tdEl2) {
+            var smEl = tdEl2.querySelector('small em, small');
+            if (smEl) smEl.textContent = '已顺延至明天 10:00';
+          }
+          show('已顺延至明天');
+          return;
+        }
+        if (/^(一|二|三|四|五|六|日)(\s|$)/.test(bTxt)) {
+          event.preventDefault();
+          var wkWrap = button.parentElement;
+          if (wkWrap) {
+            var wBtns = wkWrap.querySelectorAll('button');
+            for (var wb = 0; wb < wBtns.length; wb++) {
+              wBtns[wb].style.outline = wBtns[wb] === button ? '2px solid #165dff' : '';
+              wBtns[wb].style.borderRadius = '8px';
+            }
+          }
+          return;
+        }
+        // 客户管理（#customers*）：查询 / 筛选按钮
+        if (bTxt === '查询' && location.hash.indexOf('#customers') === 0) {
+          event.preventDefault();
+          var cInp = app.querySelector('input[placeholder*="搜客户"]');
+          var cq = cInp ? (cInp.value || '').trim().toLowerCase() : '';
+          var cRows = app.querySelectorAll('table tbody tr');
+          for (var cr = 0; cr < cRows.length; cr++) {
+            cRows[cr].style.display = (!cq || cRows[cr].textContent.toLowerCase().indexOf(cq) !== -1) ? '' : 'none';
+          }
+          return;
+        }
+        if (bTxt === '筛选' && location.hash.indexOf('#customers') === 0) {
+          event.preventDefault();
+          var existBar = document.getElementById('cust-quick-filter');
+          if (existBar) { existBar.remove(); return; }
+          var tb = app.querySelector('.tb');
+          if (tb) {
+            var bar = document.createElement('div');
+            bar.id = 'cust-quick-filter';
+            bar.className = 'mb-2 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs';
+            bar.innerHTML = '<span class="text-slate-500">按负责人筛选：</span>'
+              + '<button type="button" class="rounded-full bg-slate-900 px-2.5 py-1 text-white" data-qf="全部">全部</button>'
+              + '<button type="button" class="rounded-full bg-white px-2.5 py-1 text-slate-700 ring-1 ring-slate-200" data-qf="周宁">周宁</button>'
+              + '<button type="button" class="rounded-full bg-white px-2.5 py-1 text-slate-700 ring-1 ring-slate-200" data-qf="林晓">林晓</button>'
+              + '<button type="button" class="rounded-full bg-white px-2.5 py-1 text-slate-700 ring-1 ring-slate-200" data-qf="陈默">陈默</button>';
+            tb.parentElement.insertBefore(bar, tb);
+          }
+          return;
+        }
+        if (button.hasAttribute('data-qf')) {
+          event.preventDefault();
+          var qfVal = button.getAttribute('data-qf');
+          var qfBtns = button.parentElement.querySelectorAll('[data-qf]');
+          for (var qi = 0; qi < qfBtns.length; qi++) {
+            qfBtns[qi].className = qfBtns[qi] === button
+              ? 'rounded-full bg-slate-900 px-2.5 py-1 text-white'
+              : 'rounded-full bg-white px-2.5 py-1 text-slate-700 ring-1 ring-slate-200';
+          }
+          var qTrs = app.querySelectorAll('table tbody tr');
+          for (var qt = 0; qt < qTrs.length; qt++) {
+            qTrs[qt].style.display = (qfVal === '全部' || qTrs[qt].textContent.indexOf(qfVal) !== -1) ? '' : 'none';
+          }
+          return;
+        }
+        // 知识审核（#knowledge-review）按钮 & MCP 复制按钮
+        if (/^(通过|批量通过|不采纳|跳过)/.test(bTxt)) {
+          event.preventDefault();
+          var kCard = button.closest('article, .box, .card');
+          if (kCard) kCard.style.opacity = '0.55';
+          show(bTxt.indexOf('不采纳') !== -1 ? '已标记为不采纳' : '已通过审核并同步至 AI 知识库');
+          return;
+        }
+        if (bTxt === '复制') {
+          event.preventDefault();
+          show('已复制到剪贴板');
+          return;
+        }
+        // 资料库文件夹按钮（如 产品与解决方案 258 个文件）
+        if (button.closest('section[aria-label="资料库"]') && bTxt.indexOf('个文件') !== -1) {
+          event.preventDefault();
+          var fName = bTxt.replace(/\d+\s*个文件/, '').trim();
+          var titleEl = app.querySelector('section[aria-label="资料库"] .font-semibold, section[aria-label="资料库"] strong');
+          if (titleEl && titleEl.textContent.trim().length < 24) titleEl.textContent = fName;
+          show('已打开文件夹「' + fName + '」');
+          return;
+        }
+        // 日历待办（#workbench-calendar）弹窗按钮放行原生 popover 或 toast
+        if (button.hasAttribute('popovertarget') || button.hasAttribute('aria-controls')) {
           return;
         }
         event.preventDefault();
@@ -682,7 +993,22 @@ label.sel::after{display:none!important}
     });
     document.addEventListener('submit', function(event){
       event.preventDefault();
-      show('当前视图暂不支持搜索和提交');
+      var inp = event.target && event.target.querySelector && event.target.querySelector('input');
+      var q = inp ? (inp.value || '').trim().toLowerCase() : '';
+      if (location.hash === '#knowledge' || location.hash.indexOf('#knowledge') === 0) {
+        var kItems = app.querySelectorAll('.shelf .sp, .ln, a[href^="#knowledge-"]');
+        for (var ki = 0; ki < kItems.length; ki++) {
+          kItems[ki].style.display = (!q || kItems[ki].textContent.toLowerCase().indexOf(q) !== -1) ? '' : 'none';
+        }
+        show(q ? '已按「' + q + '」过滤知识库' : '已显示全部知识');
+        return;
+      }
+      if (q) {
+        location.hash = '#search';
+        setTimeout(function(){ show('已展示「' + q + '」相关搜索结果'); }, 60);
+      } else {
+        show('请输入搜索关键词');
+      }
     }, true);
     render(current());
   } catch (err) {
