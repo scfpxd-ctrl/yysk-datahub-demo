@@ -47,7 +47,11 @@ a[data-unavailable]{cursor:not-allowed!important}
 
 <style id="patch-style">
 .cust-tab-panel[hidden]{display:none!important}
-.mob-scroll-x{overflow-x:auto!important;-webkit-overflow-scrolling:touch;max-width:100%}
+.mob-scroll-x{overflow-x:auto!important;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;max-width:100%;scrollbar-width:thin}
+.mob-scroll-top{overflow-x:auto!important;overflow-y:hidden;max-width:100%;height:14px;margin-bottom:2px;scrollbar-width:thin}
+.mob-scroll-top::-webkit-scrollbar,.mob-scroll-x::-webkit-scrollbar{height:8px}
+.mob-scroll-top::-webkit-scrollbar-thumb,.mob-scroll-x::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:999px}
+.mob-scroll-top::-webkit-scrollbar-track,.mob-scroll-x::-webkit-scrollbar-track{background:#f1f5f9;border-radius:999px}
 .fx-tree-collapsed{display:none!important}
 .mh .tabs,.mh .tabs a,nav.tabs a,.mh .act,.mh .act .btn{white-space:nowrap!important}
 label.sel select.sel{appearance:none;-webkit-appearance:none;-moz-appearance:none;background-image:none!important;background-color:transparent!important;padding-right:4px!important;outline:none}
@@ -55,7 +59,7 @@ label.sel::after{display:none!important}
 .fb .seg{overflow-x:auto;max-width:100%;flex-wrap:nowrap}
 .fb .seg a{white-space:nowrap}
 @media (max-width:1023px){
-  html,body{max-width:100vw;overflow-x:hidden}
+  html,body{max-width:100vw;overflow-x:clip}
   nav.tabs2,nav[aria-label="客户信息模块"] ul,.mh .tabs{overflow-x:auto!important;-webkit-overflow-scrolling:touch;max-width:100%;flex-wrap:nowrap!important}
   .mh{flex-wrap:wrap!important;height:auto!important;gap:8px!important;padding:10px 14px!important}
   .mob-cal-wrap .cal{min-width:680px}
@@ -118,6 +122,51 @@ label.sel::after{display:none!important}
       if (pages[id] || dynOrderMap[id] || dynCustMap[id]) return id;
       return 'index';
     }
+    function syncTopScrollbars(){
+      var wraps = app.querySelectorAll('.mob-scroll-x');
+      for (var i = 0; i < wraps.length; i++) {
+        (function(wrap){
+          var needs = wrap.scrollWidth > wrap.clientWidth + 2;
+          var prev = wrap.previousElementSibling;
+          var topBar = (prev && prev.classList.contains('mob-scroll-top')) ? prev : null;
+          if (needs) {
+            if (!topBar && wrap.parentElement) {
+              topBar = document.createElement('div');
+              topBar.className = 'mob-scroll-top';
+              var spacer = document.createElement('div');
+              spacer.style.height = '1px';
+              topBar.appendChild(spacer);
+              wrap.parentElement.insertBefore(topBar, wrap);
+              var lock = false;
+              topBar.addEventListener('scroll', function(){
+                if (lock) return;
+                lock = true;
+                wrap.scrollLeft = topBar.scrollLeft;
+                lock = false;
+              });
+              wrap.addEventListener('scroll', function(){
+                if (lock) return;
+                lock = true;
+                topBar.scrollLeft = wrap.scrollLeft;
+                lock = false;
+              });
+              wrap.addEventListener('wheel', function(e){
+                if (e.shiftKey && e.deltaY) {
+                  wrap.scrollLeft += e.deltaY;
+                  e.preventDefault();
+                }
+              }, { passive: false });
+            }
+            if (topBar && topBar.firstChild) {
+              topBar.style.display = '';
+              topBar.firstChild.style.width = wrap.scrollWidth + 'px';
+            }
+          } else if (topBar) {
+            topBar.style.display = 'none';
+          }
+        })(wraps[i]);
+      }
+    }
     function wrapScrollableTables(){
       var tables = app.querySelectorAll('table');
       for (var t = 0; t < tables.length; t++) {
@@ -135,7 +184,10 @@ label.sel::after{display:none!important}
           }
         }
       }
+      if (window.requestAnimationFrame) window.requestAnimationFrame(syncTopScrollbars);
+      else setTimeout(syncTopScrollbars, 0);
     }
+    window.addEventListener('resize', syncTopScrollbars);
     function render(id){
       window.__cockpitTimeScale = 1.0;
       if (dynOrderMap[id]) {
